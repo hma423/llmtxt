@@ -1,7 +1,7 @@
 const fetcher = async (targetUrl: string) => {
   try {
     console.log("ine here! ")
-    const response = await fetch('http://127.0.0.1:8000', {
+    const response = await fetch('http://127.0.0.1:8000/urls', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -17,6 +17,7 @@ const fetcher = async (targetUrl: string) => {
 
     // Assuming your Python backend returns JSON data
     const data = await response.json();
+    console.log("this is the data!", data);
     return data;
 
   } catch (error) {
