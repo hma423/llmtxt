@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from pydantic import BaseModel, HttpUrl
 from services.ScrapeService import generate_llmtxt
+from fastapi.responses import StreamingResponse
 import uvicorn 
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -29,13 +30,10 @@ def read_root():
     return {"Hello": "World"}
 
 @app.post("/urls")
-async def scrape_url(url_request: UrlRequest):
+def scrape_url(url_request: UrlRequest):
     #call service
-    content = generate_llmtxt(url_request.url)
-    return {
-        "status": "success",
-        "llm.txt": content
-    }
+    return StreamingResponse(generate_llmtxt(url_request.url), media_type="text/plain")
+
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8000)

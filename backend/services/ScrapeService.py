@@ -1,9 +1,3 @@
-#!/usr/bin/env python3
-"""
-Scrape a website using Trafilatura, extract metadata from all pages,
-and generate an llm.txt file with the specified format.
-"""
-
 import json
 import sys
 import time
@@ -148,24 +142,20 @@ class Scraper():
       Write the llm.txt file according to the specified format.
       """
       self.get_site_name_and_summary(self.base_url)
-      f = io.StringIO()
       # H1
-      f.write(f"# {self.url_hash[self.base_url]}\n\n")
+      yield (f"# {self.url_hash[self.base_url]}\n\n")
 
       # Blockquote summary
-      f.write(f"> {self.url_hash[self.base_url]["title"]}  {self.url_hash[self.base_url]["summary"]}   {self.url_hash[self.base_url]["description"]}\n\n")
+      yield (f"> {self.url_hash[self.base_url]["title"]}  {self.url_hash[self.base_url]["summary"]}   {self.url_hash[self.base_url]["description"]}\n\n")
 
       # Optional detailed info (can be customised)
-      f.write("This file lists all discovered pages with their titles and descriptions.\n\n")
+      yield ("This file lists all discovered pages with their titles and descriptions.\n\n")
 
       # File list section (H2)
-      f.write("## Additional Pages\n\n")
+      yield ("## Additional Pages\n\n")
 
-      f.write("\n")
-      content = f.getvalue()
-      f.close()
-      return content
-  
+      yield ("\n")
+
 def main():
     headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
