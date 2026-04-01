@@ -1,16 +1,6 @@
-export default function Heading({
-  text,
-  highlight,
-}: {
-  text: React.ReactNode;
-  highlight?: string;
-}) {
+export default function Heading({text, highlight, }: {text: React.ReactNode; highlight?: string;}) {
   return (
-    <h1 className="font-size: clamp(2.2rem, 5.5vw, 3.5rem); font-weight: 800; line-height: 1.07; letter-spacing: -.025em; color: #f0f6fc; margin-bottom: 14px">
-      {text}
-      {highlight && (
-        <em className="not-italic text-[#f4a261]"> {highlight}</em>
-      )}
-    </h1>
+    <h1 className="mt-22 font-sans text-8xl font-bold ">
+      {text}{highlight && (<span className="text-[#fd8a8a] not-italic -ml-7"> {highlight}</span>)}</h1>
   );
 }

@@ -17,11 +17,9 @@ export default function UrlInput(){
       await fetcher(url, (newChunk) => {
         // Use the functional state update to safely append the new text
         setLlmtxt((prevText) => prevText + newChunk);
-        
         // Optional: Turn off the loading spinner the moment the first chunk arrives
         setIsLoading(false); 
       });
-
     } catch (error) {
       console.error("Failed to stream data", error);
       setIsLoading(false);
@@ -40,7 +38,7 @@ export default function UrlInput(){
         </input>
         <section className="flex justify-end">
           <button className={`rounded w-min px-2 py-1 text-white mt-2 ${
-              url.trim() === "" ? 'bg-orange-300' : 'bg-amber-600'
+              url.trim() === "" ? 'bg-[#ffd6d6]' : 'bg-[#fd8a8a]'
             }`}
             onClick={()=>onClick(url)}
             disabled={url.trim() === ""}> 
