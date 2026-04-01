@@ -5,14 +5,30 @@ import MarkdownPreview from '@uiw/react-markdown-preview';
 // 1. The New Toolbar Component
 // ==========================================
 export default function MarkdownToolbar({ activeMode, onModeChange, content}: { activeMode: 'preview' | 'edit', onModeChange: (mode: 'preview' | 'edit') => void, content: string}) {
+  const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
-      try {
-        await navigator.clipboard.writeText(content);
-      } catch (err) {
-        console.error('Failed to copy text: ', err);
-      }
-    };
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopied(true);
+      setTimeout(() => {
+        setCopied(false);
+      }, 2000);
+    } catch (err) {
+      console.error('Failed to copy text: ', err);
+    }
+  };
+  const handleDownload = () => {
+    const blob = new Blob([content], { type: 'text' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'llm.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
   return (
     <div className="flex items-center gap-3 py-3 px-4 border-b border-[#e1e4e8] bg-white">
       
@@ -53,15 +69,25 @@ export default function MarkdownToolbar({ activeMode, onModeChange, content}: { 
           className={`flex items-center gap-1.5 h-8 px-3 rounded-full cursor-pointer text-[13px] font-medium transition-all duration-200 bg-white hover:bg-[#f3f1eb]`}          
           title="Copy Markdown"
         >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          {copied ?
+
+            (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>)
+  
+            :
+            
+            (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-            </svg>
+              </svg>)
+          }
         </button>
 
         <button 
           className="flex items-center gap-1.5 h-8 px-3 bg-transparent rounded-full cursor-pointer text-[#555] text-[13px] bg-[#f3f1eb] font-medium bg-white hover:bg-[#f3f1eb] transition-all duration-200"
           title="Download File"
+          onClick={()=> handleDownload()}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
