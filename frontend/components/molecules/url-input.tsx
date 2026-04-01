@@ -38,6 +38,11 @@ export default function UrlInput(){
           className="p-2 rounded outline-none text-black "
           value={url}
           onChange={(e) => setUrl(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && url.trim() !== "" && !isLoading) {
+              onClick(url);
+            }
+          }}
           required>
         </input>
         <section className="flex justify-end">
