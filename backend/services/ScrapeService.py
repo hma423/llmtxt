@@ -29,9 +29,8 @@ class Scraper():
 
     self.clean_url()
     self.link_extractor = LinkExtractor()
-    self.urls=[]
     self.url_hash = defaultdict(lambda : defaultdict(str))
-
+    self.sections = defaultdict(list)
 
   #clean the url, ensure correct formatting
   def clean_url(self):
@@ -72,89 +71,111 @@ class Scraper():
       except Exception as e:
           print("Ran into error in get_site_name_and_sumamry function: ", e)
 
-  # def find_sitemap_urls(self, url):
-  #         """Attempts to find and parse the XML sitemap using Trafilatura."""
-  #         print(f"[*] Searching for sitemaps using Trafilatura for: {url}")
-  #         try:
-  #             # Trafilatura automatically checks robots.txt, standard paths, 
-  #             # and handles gzipped or nested sitemap indexes.
-  #             urls = sitemap_search(url)
-              
-  #             if urls:
-  #                 # Make sure we only return actual links
-  #                 clean_urls = [u for u in urls if isinstance(u, str) and u.startswith('http')]
-  #                 print(f"[+] Extracted {len(clean_urls)} URLs from sitemap.")
-  #                 return clean_urls
-  #             else:
-  #                 print("[-] No sitemap found or sitemap was empty.")
-  #                 return []
-  #         except Exception as e:
-  #           print(f"[-] Trafilatura sitemap search failed: {e}")
-  #           return []
-
-  def scrape_through_browser(self, output_filename="llm.txt"):
-      # uc=True enables undetected-chromedriver to bypass Cloudflare
+  def generate_llmtxt(self, output_filename="llm.txt"):
       with SB(uc=True, headless=True) as sb:
-          with open(output_filename, "a", encoding="utf-8") as f:
+          try:
+            yield (f"# {self.base_url}\n\n")
+            sb.open(self.base_url)
+            sb.sleep(4)                       
+            raw_title = sb.get_title()
+            title = raw_title.split('-')[0].strip()
+            if not title:
+                self.url_hash[self.base_url]["title"] = "Unknown Site"
+            else:
+                self.url_hash[self.base_url]["title"] = title
+            yield (f"> {self.url_hash[self.base_url]["title"]}\n")
+            if sb.is_element_present('meta[name="description"]'):
+                description = sb.get_attribute('meta[name="description"]', 'content').strip()
 
-                  try:
-                      sb.open(self.base_url)
-                      sb.sleep(4)                       
-                      raw_title = sb.get_title()
-                      title = raw_title.split('-')[0].strip()
-                      page_source = sb.get_page_source()
-                      current_url = sb.get_current_url()
-                      try:
-                          # Wait for the specific description element to ensure it's loaded
-                          sb.wait_for_element('meta[name="description"]', timeout=5)
-                          elements = sb.find_elements("a")
-                          raw_links = [link.get_attribute("href") for link in elements if link.get_attribute("href")]
-                          body_text = sb.get_attribute('meta[name="description"]', "content")
+            if description:
+                self.url_hash[self.base_url]["description"] = description
+            else:
+                # Rule 2: Fallback to raw text
+                raw_text = sb.get_text("body")
+                # Clean up the text (removes massive gaps of newlines/tabs)
+                clean_text = " ".join(raw_text.split()) 
+                
+                if clean_text:
+                    # Take the first 300 characters
+                    self.url_hash[self.base_url]["description"] = clean_text[:300]
+                else:
+                    # Rule 3: No description found at all
+                    self.url_hash[self.base_url]["description"] = "No description"
 
-                          response = TextResponse(
-                            url=current_url, 
-                            body=page_source, 
-                            encoding='utf-8'
-                          )
+            # Blockquote summary
+            yield (f"> {self.url_hash[self.base_url]["title"]}  {self.url_hash[self.base_url]["summary"]}   {self.url_hash[self.base_url]["description"]}\n\n")
+            # Optional detailed info (can be customised)
+            yield ("This file lists all discovered pages with their titles and descriptions.\n\n")
 
-                          print("links that scrapyp got!\n")
-                          self.urls = self.link_extractor.extract_links(response)
-                          
-                          # Fallback to the main content div if the meta tag is too brief
-                          if len(body_text) < 50: 
-                              # 'x-layout-main' or similar data attributes are common in their new UI
-                              body_text = sb.get_text('div[data-track-load="description_content"]')
-                              
-                      except Exception as e:
-                          print(f"Could not find exact text container, grabbing body text: {e}")
-                          body_text = sb.get_text('body')
+            # File list section (H2)
+            yield ("\n")
+            print("starting to find hte links")
+            page_source = sb.get_page_source()
+            current_url = sb.get_current_url()
+            try:
+                # Wait for the specific description element to ensure it's loaded
+                sb.wait_for_element('meta[name="description"]', timeout=5)
+                elements = sb.find_elements("a")
+                raw_links = [link.get_attribute("href") for link in elements if link.get_attribute("href")]
+                body_text = sb.get_attribute('meta[name="description"]', "content")
+                base_domain = urlparse(self.base_url).netloc
+                response = TextResponse(
+                  url=current_url, 
+                  body=page_source, 
+                  encoding='utf-8'
+                )
+                
+                print("links that scrapyp got!\n")
+                links = self.link_extractor.extract_links(response)
+                for link in links:
+                  # self.get_site_name_and_summary(url.url)
+                  parsed = urlparse(link.url)
+                  # Determine if it's an internal or external link
+                  is_internal = (parsed.netloc == base_domain or not parsed.netloc)
+                  clean_path = parsed.path.lower().rstrip('/')
+                  if is_internal:
+                      # Group by the first folder in the path
+                      parts = [p for p in parsed.path.split('/') if p]
+                      section_name = parts[0].capitalize() if parts else "Main"
+                  else:
+                      # Everything else goes to the "Optional" section
+                      section_name = "Optional"
+
+                  self.sections[section_name].append({
+                      "title": link.text.strip() or "Link",
+                      "url": link.url,
+                      "details": parsed.path if is_internal else "External Resource"
+                  })
+                for section, pages in self.sections.items():
+                        if section == "Optional":
+                            continue
+                        yield f"## {section}\n\n"
+                        for page in pages:
+                            yield f"- [{page['title']}]({page['url']}): {page['details']}\n"
+                        yield "\n"
+                if self.sections["Optional"]:
+                  yield f"## Optional\n\n"
+                for page in self.sections["Optional"]:
+                  yield f"- [{page['title']}]({page['url']})\n"
+                yield "\n"
+                    
+
+                # Fallback to the main content div if the meta tag is too brief
+                # if len(body_text) < 50: 
+                #     # 'x-layout-main' or similar data attributes are common in their new UI
+                #     body_text = sb.get_text('div[data-track-load="description_content"]')
+                    
+            except Exception as e:
+                print(f"Could not find exact text container, grabbing body text: {e}")
+                body_text = sb.get_text('body')
 
 
-                      time.sleep(3)
-                      
-                  except Exception as e:
-                      print(f"Failed to scrape {self.base_url}: {e}")
+            time.sleep(3)
+            print("finished!")
+          except Exception as e:
+              print(f"Failed to scrape {self.base_url}: {e}")
 
 
-
-  def generate_llmtxt(self):
-      """
-      Write the llm.txt file according to the specified format.
-      """
-      self.get_site_name_and_summary(self.base_url)
-      # H1
-      yield (f"# {self.url_hash[self.base_url]}\n\n")
-
-      # Blockquote summary
-      yield (f"> {self.url_hash[self.base_url]["title"]}  {self.url_hash[self.base_url]["summary"]}   {self.url_hash[self.base_url]["description"]}\n\n")
-
-      # Optional detailed info (can be customised)
-      yield ("This file lists all discovered pages with their titles and descriptions.\n\n")
-
-      # File list section (H2)
-      yield ("## Additional Pages\n\n")
-
-      yield ("\n")
 
 def main():
     headers = {
