@@ -9,6 +9,7 @@ export default function MarkDownViewer({llmtxt}:  {llmtxt: string}){
   useEffect (()=>{
     setLlmContent(llmtxt);
   } ,[llmtxt]);
+  if (!llmContent) return null;
 
   return (
     <div>
