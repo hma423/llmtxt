@@ -6,17 +6,28 @@ import MarkDownViewer from "@/components/molecules/markdown-viewer";
 export default function UrlInput(){
   const [url, setUrl] = useState("")
   const [llmtxt, setLlmtxt] = useState("")
+  const [isLoading, setIsLoading] = useState(false);
+  
+  const onClick = async (url: string) => {
+    setIsLoading(true);
+    setLlmtxt(""); // Clear the previous screen
+    
+    try {
+      // Pass the URL and a callback function that updates your state
+      await fetcher(url, (newChunk) => {
+        // Use the functional state update to safely append the new text
+        setLlmtxt((prevText) => prevText + newChunk);
+        
+        // Optional: Turn off the loading spinner the moment the first chunk arrives
+        setIsLoading(false); 
+      });
 
-  const onClick =  async (url: string)=>{
-    const data = await fetcher(url)
-    setLlmtxt(data["llm.txt"])
-    console.log(data)
-  }
-  useEffect(()=>{
+    } catch (error) {
+      console.error("Failed to stream data", error);
+      setIsLoading(false);
+    }
+  };
 
-
-
-  })
   return(
     <div className="flex flex-col w-full max-w-2xl gap-4 mx-auto">
       <div className="flex flex-col justify-between border border-gray-300 rounded-xl p-4 w-full max-w-2xl shadow-sm" >
