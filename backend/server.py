@@ -2,13 +2,27 @@ from fastapi import FastAPI
 from pydantic import BaseModel, HttpUrl
 from services.ScrapeService import generate_llmtxt
 import uvicorn 
-
+from fastapi.middleware.cors import CORSMiddleware
 
 class UrlRequest(BaseModel):
     url: HttpUrl 
 
 
 app = FastAPI()
+
+origins = [
+    "http://localhost:3000",
+    # You can add production domains here later (e.g., "https://my-frontend.com")
+]
+
+# 2. Add the CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"], # Allows POST, GET, OPTIONS, etc.
+    allow_headers=["*"], # Allows all headers (like Content-Type)
+)
 
 @app.get("/")
 def read_root():

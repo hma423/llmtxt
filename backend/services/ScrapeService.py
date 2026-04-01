@@ -18,6 +18,7 @@ from lxml import html
 from seleniumbase import SB
 import time
 import requests
+import io 
 
 from scrapy.http import HtmlResponse
 
@@ -28,11 +29,10 @@ from collections import defaultdict
 class Scraper():
 
   def __init__(self, url, max_urls):
-    self.base_url = url
+    self.base_url = str(url)
     print(self.base_url)
     self.domain = ""
-    self.site_name = "" 
-    self.summary = ""
+
     self.clean_url()
     self.link_extractor = LinkExtractor()
     self.urls=[]
@@ -143,29 +143,28 @@ class Scraper():
 
 
 
-  def generate_llmtxt(self, output_file="llm.txt"):
+  def generate_llmtxt(self):
       """
       Write the llm.txt file according to the specified format.
       """
-      print(self.site_name)
       self.get_site_name_and_summary(self.base_url)
-      
-      with open(output_file, 'w', encoding='utf-8') as f:
-          # H1
-          f.write(f"# {self.site_name}\n\n")
+      f = io.StringIO()
+      # H1
+      f.write(f"# {self.url_hash[self.base_url]}\n\n")
 
-          # Blockquote summary
-          f.write(f"> {self.summary}\n\n")
+      # Blockquote summary
+      f.write(f"> {self.url_hash[self.base_url]["title"]}  {self.url_hash[self.base_url]["summary"]}   {self.url_hash[self.base_url]["description"]}\n\n")
 
-          # Optional detailed info (can be customised)
-          f.write("This file lists all discovered pages with their titles and descriptions.\n\n")
+      # Optional detailed info (can be customised)
+      f.write("This file lists all discovered pages with their titles and descriptions.\n\n")
 
-          # File list section (H2)
-          f.write("## Additional Pages\n\n")
+      # File list section (H2)
+      f.write("## Additional Pages\n\n")
 
-          f.write("\n")
-
-      print(f"Generated {output_file}")
+      f.write("\n")
+      content = f.getvalue()
+      f.close()
+      return content
   
 def main():
     headers = {
@@ -178,5 +177,8 @@ def main():
 
 
 def generate_llmtxt(url):
+  print("this is the url we are getting!")
   s = Scraper(url,100) 
-  s.scrape_through_browser()
+  return s.generate_llmtxt()
+
+
