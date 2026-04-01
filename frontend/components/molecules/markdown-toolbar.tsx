@@ -4,39 +4,27 @@ import MarkdownPreview from '@uiw/react-markdown-preview';
 // ==========================================
 // 1. The New Toolbar Component
 // ==========================================
-export default function MarkdownToolbar({ activeMode, onModeChange }: { activeMode: 'preview' | 'edit', onModeChange: (mode: 'preview' | 'edit') => void}) {
+export default function MarkdownToolbar({ activeMode, onModeChange, content}: { activeMode: 'preview' | 'edit', onModeChange: (mode: 'preview' | 'edit') => void, content: string}) {
+
+  const handleCopy = async () => {
+      try {
+        await navigator.clipboard.writeText(content);
+      } catch (err) {
+        console.error('Failed to copy text: ', err);
+      }
+    };
   return (
-    <div style={{ 
-      display: 'flex', 
-      alignItems: 'center', 
-      gap: '12px', 
-      padding: '12px 16px', 
-      borderBottom: '1px solid #e1e4e8', 
-      backgroundColor: '#ffffff' 
-    }}>
+    <div className="flex items-center gap-3 py-3 px-4 border-b border-[#e1e4e8] bg-white">
       
       {/* The Pill Toggle Container */}
-      <div style={{ 
-        display: 'flex', 
-        backgroundColor: '#f3f1eb', // Matches the beige background from your image
-        borderRadius: '20px', 
-        padding: '4px',
-        gap: '4px'
-      }}>
+      <div className="flex gap-1 p-1 bg-[#f3f1eb] rounded-full">
         
         {/* Preview Button (Eye Icon) */}
         <button 
           onClick={() => onModeChange('preview')}
-          style={{
-            display: 'flex', justifyContent: 'center', alignItems: 'center',
-            width: '36px', height: '32px',
-            border: 'none',
-            borderRadius: '16px', // Gives it the rounded, pill shape
-            backgroundColor: activeMode === 'preview' ? '#ffffff' : 'transparent',
-            boxShadow: activeMode === 'preview' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-            cursor: 'pointer',
-            color: '#1f2328'
-          }}
+          className={`flex justify-center items-center w-9 h-8 rounded-full cursor-pointer text-[#1f2328] transition-all duration-200 ${
+              activeMode === 'preview' ? 'bg-white shadow-sm' : 'bg-transparent shadow-none'
+            }`}
           title="Preview"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -48,16 +36,9 @@ export default function MarkdownToolbar({ activeMode, onModeChange }: { activeMo
         {/* Edit Button (</> Icon) */}
         <button 
           onClick={() => onModeChange('edit')}
-          style={{
-            display: 'flex', justifyContent: 'center', alignItems: 'center',
-            width: '36px', height: '32px',
-            border: 'none',
-            borderRadius: '16px',
-            backgroundColor: activeMode === 'edit' ? '#ffffff' : 'transparent',
-            boxShadow: activeMode === 'edit' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-            cursor: 'pointer',
-            color: '#555'
-          }}
+          className={`flex justify-center items-center w-9 h-8 rounded-full cursor-pointer text-[#555] transition-all duration-200 ${
+              activeMode === 'edit' ? 'bg-white shadow-sm' : 'bg-transparent shadow-none'
+          }`}
           title="Edit"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -66,7 +47,29 @@ export default function MarkdownToolbar({ activeMode, onModeChange }: { activeMo
           </svg>
         </button>
       </div>
-      
+      <div className="flex gap-2">
+        <button 
+          onClick={handleCopy}
+          className={`flex items-center gap-1.5 h-8 px-3 rounded-full cursor-pointer text-[13px] font-medium transition-all duration-200 bg-white hover:bg-[#f3f1eb]`}          
+          title="Copy Markdown"
+        >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+        </button>
+
+        <button 
+          className="flex items-center gap-1.5 h-8 px-3 bg-transparent rounded-full cursor-pointer text-[#555] text-[13px] bg-[#f3f1eb] font-medium bg-white hover:bg-[#f3f1eb] transition-all duration-200"
+          title="Download File"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+        </button>
+      </div>
     </div>
   );
 }
