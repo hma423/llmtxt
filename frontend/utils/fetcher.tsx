@@ -1,7 +1,7 @@
 import urlJoin from 'url-join';
 
 const endpoint = process.env.NEXT_PUBLIC_BACKEND_ENDPOINT!;
-const fetcher = async (targetUrl: string, onChunk: (text: string) => void) => {
+const fetcher = async (targetUrl: string, aiAssisted: boolean, onChunk: (text: string) => void) => {
   try {
     console.log("starting streaming")
     const response = await fetch(urlJoin(endpoint, "/urls"), {
@@ -9,8 +9,7 @@ const fetcher = async (targetUrl: string, onChunk: (text: string) => void) => {
       headers: {
         'Content-Type': 'application/json',
       },
-      // Stringify the object containing the URL so the server can parse it
-      body: JSON.stringify({ url: targetUrl }),
+      body: JSON.stringify({ url: targetUrl, ai_assisted: aiAssisted }),
     });
 
     // Catch non-200 HTTP responses

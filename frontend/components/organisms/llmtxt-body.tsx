@@ -14,15 +14,14 @@ export default function LlmMainBody(){
 
   const onClick = async (url: string) => {
     setIsLoading(true);
-    setLlmtxt(""); // Clear the previous screen
+    setLlmtxt("");
     
     try {
       let formattedUrl = url.trim();
       if (!/^https?:\/\//i.test(formattedUrl)) {
         formattedUrl = `https://${formattedUrl}`;
       }
-      // Pass the URL and a callback function that updates your state
-      await fetcher(formattedUrl, (newChunk) => {
+      await fetcher(formattedUrl, isFullText, (newChunk) => {
         // Use the functional state update to safely append the new text
         setLlmtxt((prevText) => prevText + newChunk);
         // Optional: Turn off the loading spinner the moment the first chunk arrives
