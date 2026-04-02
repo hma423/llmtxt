@@ -25,6 +25,8 @@ export default function LlmMainBody(){
         formattedUrl = `https://${formattedUrl}`;
       }
       await fetcher(formattedUrl, (newChunk) => {
+      await fetcher(formattedUrl, isFullText, (newChunk) => {
+        // Use the functional state update to safely append the new text
         setLlmtxt((prevText) => prevText + newChunk);
         setIsLoading(false); 
       });
