@@ -22,4 +22,4 @@ COPY . .
 
 # IMPORTANT: We use 'sh -c' so we can read Railway's $PORT variable dynamically.
 # Assuming your FastAPI/app instance is named 'app' inside 'main.py'
-CMD uvicorn main:app --host 0.0.0.0 --port $PORT
+CMD uvicorn server:app --host 0.0.0.0 --port $PORT
