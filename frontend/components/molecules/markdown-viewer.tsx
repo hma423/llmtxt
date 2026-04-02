@@ -12,7 +12,7 @@ export default function MarkDownViewer({llmtxt}:  {llmtxt: string}){
   if (!llmContent) return null;
 
   return (
-    <div className="border border-gray-300 rounded-xl overflow-hidden">
+    <div className="border border-gray-300 rounded-xl overflow-hidden text-left">
         <MarkdownToolbar activeMode={viewMode} onModeChange={(mode)=> setViewMode(mode)} content = {llmContent}></MarkdownToolbar>
         {viewMode == "preview" ?(
         <MarkdownPreview 
