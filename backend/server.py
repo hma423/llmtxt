@@ -12,6 +12,7 @@ app = FastAPI()
 
 origins = [
     "http://localhost:3000",
+    "llmtxt-iota.vercel.app"
 ]
 app.add_middleware(
     CORSMiddleware,
