@@ -36,10 +36,9 @@ export default function LlmMainBody(){
     <div className="flex flex-col w-full max-w-2xl gap-4 mx-auto">
       <div className="flex flex-col justify-between border border-gray-300 rounded-xl p-4 w-full max-w-2xl shadow-sm">
         <UrlInput url={url} isLoading ={isLoading} onUrlChange={setUrl} onSubmit={onClick} ></UrlInput>
-        <section className="flex items-center justify-end gap-6 mt-4">
-          <Toggle checked={isFullText} 
-            onChange={setIsFullText}>
-          </Toggle>
+        <section className="flex items-center justify-end gap-4 mt-4">
+          <Toggle checked={isFullText} onChange={setIsFullText} label="ai asissted"/>
+
           <button className={`rounded w-min px-2 py-1 text-white ${
               url.trim() === "" ? 'bg-[#ffd6d6]' : 'bg-[#fd8a8a]'
             }`}
