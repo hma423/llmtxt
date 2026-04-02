@@ -1,7 +1,5 @@
 import { Main } from "next/document";
-import MainApp from "@/components/organisms/mainapp";
 import Description from "@/components/atoms/description";
-import UrlInput from "@/components/molecules/url-input";
 import Heading from "@/components/atoms/heading";
 import LlmMainBody from "@/components/organisms/llmtxt-body";
 export default function Home() {
