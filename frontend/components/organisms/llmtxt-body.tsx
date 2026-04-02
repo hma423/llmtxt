@@ -39,7 +39,7 @@ export default function LlmMainBody(){
         <section className="flex items-center justify-end gap-4 mt-4">
           <Toggle checked={isFullText} onChange={setIsFullText} label="ai asissted"/>
 
-          <button className={`rounded w-min px-2 py-1 text-white ${
+          <button className={`rounded w-min px-2 py-1 text-white text-xl ${
               url.trim() === "" ? 'bg-[#ffd6d6]' : 'bg-[#fd8a8a]'
             }`}
             onClick={()=>onClick(url)}
