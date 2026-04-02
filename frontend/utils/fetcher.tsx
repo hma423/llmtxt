@@ -1,5 +1,6 @@
 import urlJoin from 'url-join';
-const endpoint = "http://127.0.0.1:8000"
+
+const endpoint = process.env.NEXT_PUBLIC_BACKEND_ENDPOINT!;
 const fetcher = async (targetUrl: string, onChunk: (text: string) => void) => {
   try {
     console.log("starting streaming")
