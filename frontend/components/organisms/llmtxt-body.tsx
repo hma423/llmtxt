@@ -24,7 +24,6 @@ export default function LlmMainBody(){
       if (!/^https?:\/\//i.test(formattedUrl)) {
         formattedUrl = `https://${formattedUrl}`;
       }
-      await fetcher(formattedUrl, (newChunk) => {
       await fetcher(formattedUrl, isFullText, (newChunk) => {
         // Use the functional state update to safely append the new text
         setLlmtxt((prevText) => prevText + newChunk);
