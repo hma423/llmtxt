@@ -97,6 +97,7 @@ class Scraper():
         text = response.text.strip()
         if text.startswith("```"):
             text = text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+
         descriptions = json.loads(text)
         return {url: desc for url, desc in descriptions.items() if isinstance(desc, str)}
     except Exception as e:
@@ -116,6 +117,7 @@ class Scraper():
             else:
                 self.url_hash[self.base_url]["title"] = title
             yield (f"> {self.url_hash[self.base_url]["title"]}\n")
+
             description = ""
             if sb.is_element_present('meta[name="description"]'):
                 description = sb.get_attribute('meta[name="description"]', 'content').strip()
@@ -144,70 +146,70 @@ class Scraper():
             page_source = sb.get_page_source()
             current_url = sb.get_current_url()
             try:
-                # Wait for the specific description element to ensure it's loaded
-                sb.wait_for_element('meta[name="description"]', timeout=5)
-                elements = sb.find_elements("a")
-                raw_links = [link.get_attribute("href") for link in elements if link.get_attribute("href")]
-                body_text = sb.get_attribute('meta[name="description"]', "content")
-                base_domain = urlparse(self.base_url).netloc
+              # Wait for the specific description element to ensure it's loaded
+              sb.wait_for_element('meta[name="description"]', timeout=5)
+              elements = sb.find_elements("a")
+              raw_links = [link.get_attribute("href") for link in elements if link.get_attribute("href")]
+              body_text = sb.get_attribute('meta[name="description"]', "content")
+              base_domain = urlparse(self.base_url).netloc
+              
+              response = TextResponse(
+                url=current_url, 
+                body=page_source, 
+                encoding='utf-8'
+              )
+              
+              logger.info("Extracted links via scrapy")
+              links = self.link_extractor.extract_links(response)
+              seen_urls = {self.normalize_url(self.base_url)}
+
+              deduplicated_links = []
+              for link in links[:20]:
+                normalized = self.normalize_url(link.url)
+                if normalized in seen_urls:
+                    continue
+                seen_urls.add(normalized)
+                deduplicated_links.append((link, normalized))
+
+              ai_descriptions = {}
+              if self.ai_assisted and deduplicated_links:
+                url_list = [normalized for _, normalized in deduplicated_links]
+                ai_descriptions = self.generate_ai_descriptions(url_list)
+
+              for link, normalized in deduplicated_links:
+                parsed = urlparse(normalized)
+                logger.debug("Processing link: %s", parsed.geturl())
+
+                is_internal = (parsed.netloc == base_domain or not parsed.netloc)
                 
-                response = TextResponse(
-                  url=current_url, 
-                  body=page_source, 
-                  encoding='utf-8'
-                )
-                
-                logger.info("Extracted links via scrapy")
-                links = self.link_extractor.extract_links(response)
-                seen_urls = {self.normalize_url(self.base_url)}
+                if is_internal:
+                    parts = [p for p in parsed.path.split('/') if p]
+                    section_name = parts[0].capitalize() if parts else "Main"
+                else:
+                    section_name = "Optional"
 
-                deduplicated_links = []
-                for link in links[:20]:
-                  normalized = self.normalize_url(link.url)
-                  if normalized in seen_urls:
-                      continue
-                  seen_urls.add(normalized)
-                  deduplicated_links.append((link, normalized))
+                description = ai_descriptions.get(normalized, parsed.path if is_internal else "External Resource")
 
-                ai_descriptions = {}
-                if self.ai_assisted and deduplicated_links:
-                    url_list = [normalized for _, normalized in deduplicated_links]
-                    ai_descriptions = self.generate_ai_descriptions(url_list)
+                self.sections[section_name].append({
+                    "title": link.text.strip() or "Link",
+                    "url": normalized,
+                    "details": description
+                })
 
-                for link, normalized in deduplicated_links:
-                  parsed = urlparse(normalized)
-                  logger.debug("Processing link: %s", parsed.geturl())
+              for section, pages in self.sections.items():
+                      if section == "Optional":
+                          continue
+                      yield f"## {section}\n\n"
+                      for page in pages:
+                          yield f"- [{page['title']}]({page['url']}): {page['details']}\n"
+                      yield "\n"
 
-                  is_internal = (parsed.netloc == base_domain or not parsed.netloc)
-                  
-                  if is_internal:
-                      parts = [p for p in parsed.path.split('/') if p]
-                      section_name = parts[0].capitalize() if parts else "Main"
-                  else:
-                      section_name = "Optional"
+              if self.sections["Optional"]:
+                yield f"## Optional\n\n"
 
-                  description = ai_descriptions.get(normalized, parsed.path if is_internal else "External Resource")
-
-                  self.sections[section_name].append({
-                      "title": link.text.strip() or "Link",
-                      "url": normalized,
-                      "details": description
-                  })
-
-                for section, pages in self.sections.items():
-                        if section == "Optional":
-                            continue
-                        yield f"## {section}\n\n"
-                        for page in pages:
-                            yield f"- [{page['title']}]({page['url']}): {page['details']}\n"
-                        yield "\n"
-
-                if self.sections["Optional"]:
-                  yield f"## Optional\n\n"
-
-                for page in self.sections["Optional"]:
-                  yield f"- [{page['title']}]({page['url']})\n"
-                yield "\n"
+              for page in self.sections["Optional"]:
+                yield f"- [{page['title']}]({page['url']})\n"
+              yield "\n"
             except Exception as e:
                 logger.error("Could not extract links: %s", e)
                 yield f"\n\n> Could not extract links from this page.\n"
