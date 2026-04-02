@@ -1,35 +1,40 @@
 'use client'; 
 import fetcher from "@/utils/fetcher";
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import MarkDownViewer from "@/components/molecules/markdown-viewer";
 import Toggle from "@/components/molecules/toggle-ai";
 import UrlInput from "../molecules/url-input";
 import SubmitButton from "../molecules/submit-button";
+import ToastAlert from "../atoms/toast-alert";
 
 export default function LlmMainBody(){
   const [url, setUrl] = useState("")
   const [isFullText, setIsFullText] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [llmtxt, setLlmtxt] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const onClick = async (url: string) => {
     setIsLoading(true);
-    setLlmtxt(""); // Clear the previous screen
+    setLlmtxt("");
+    setError(null);
     
     try {
       let formattedUrl = url.trim();
       if (!/^https?:\/\//i.test(formattedUrl)) {
         formattedUrl = `https://${formattedUrl}`;
       }
-      // Pass the URL and a callback function that updates your state
       await fetcher(formattedUrl, (newChunk) => {
-        // Use the functional state update to safely append the new text
         setLlmtxt((prevText) => prevText + newChunk);
-        // Optional: Turn off the loading spinner the moment the first chunk arrives
         setIsLoading(false); 
       });
-    } catch (error) {
-      console.error("Failed to stream data", error);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Something went wrong";
+      if (message.includes("429")) {
+        setError("Rate limit exceeded. Please wait a moment and try again.");
+      } else {
+        setError(message);
+      }
       setIsLoading(false);
     }
   };
@@ -46,6 +51,7 @@ export default function LlmMainBody(){
       <section>
         <MarkDownViewer llmtxt={llmtxt}></MarkDownViewer>
       </section>
+      {error && <ToastAlert message={error} onClose={() => setError(null)} />}
     </div>
   )
 
