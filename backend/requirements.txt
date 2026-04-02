@@ -22,6 +22,7 @@ execnet==2.1.2
 fastapi==0.135.2
 fasteners==0.20
 filelock==3.25.2
+google-generativeai>=0.8.0
 greenlet==3.3.2
 h11==0.16.0
 htmldate==1.9.4

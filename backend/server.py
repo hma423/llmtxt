@@ -7,7 +7,8 @@ import uvicorn
 from fastapi.middleware.cors import CORSMiddleware
 
 class UrlRequest(BaseModel):
-  url: HttpUrl 
+  url: HttpUrl
+  ai_assisted: bool = False
 
 app = FastAPI()
 
@@ -31,7 +32,7 @@ def read_root():
 def scrape_url(url_request: UrlRequest):
     #call service
   try:
-    return StreamingResponse(generate_llmtxt(url_request.url), media_type="text/plain")
+    return StreamingResponse(generate_llmtxt(url_request.url, url_request.ai_assisted), media_type="text/plain")
   except Exception as e:
     raise HTTPException(status_code=500, detail=f"Scraping failed: {str(e)}")
 

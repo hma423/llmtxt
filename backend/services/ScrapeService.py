@@ -1,4 +1,5 @@
 import json
+import os
 import time
 from urllib.parse import urljoin, urlparse
 import trafilatura
@@ -14,12 +15,16 @@ from scrapy.http import HtmlResponse
 from scrapy.linkextractors import LinkExtractor
 from scrapy.http import TextResponse
 from collections import defaultdict
+import google.generativeai as genai
+from dotenv import load_dotenv, find_dotenv
 
+
+load_dotenv(find_dotenv())
 class Scraper():
-  def __init__(self, url, max_urls):
+  def __init__(self, url, max_urls, ai_assisted=False):
     self.base_url = str(url)
-    print(self.base_url)
     self.domain = ""
+    self.ai_assisted = ai_assisted
 
     self.clean_url()
     self.base_url = self.normalize_url(self.base_url)
@@ -72,6 +77,36 @@ class Scraper():
       except Exception as e:
           print("Ran into error in get_site_name_and_sumamry function: ", e)
 
+  def generate_ai_descriptions(self, url_list: list[str]) -> dict[str, str]:
+    """Batch all URLs into a single Gemini call for token-efficient description generation."""
+    api_key = os.environ.get("GEMINI_API_KEY", "")
+    if not api_key or not url_list:
+      print("No API key or URL list provided")
+      return {}
+
+    genai.configure(api_key=api_key)
+    model = genai.GenerativeModel("gemini-2.5-flash-lite")
+
+    numbered_urls = "\n".join(f"{i+1}. {url}" for i, url in enumerate(url_list))
+    prompt = (
+        "You are a concise technical summarizer. For each numbered URL below, "
+        "write a summary of what the page is about in 10-15 words max.\n\n"
+        "Return ONLY valid JSON: an object mapping each URL (as the key) to its summary (as the value). "
+        "Do not include markdown fences, comments, or any text outside the JSON object.\n\n"
+        f"URLs:\n{numbered_urls}"
+    )
+
+    try:
+        response = model.generate_content(prompt)
+        text = response.text.strip()
+        if text.startswith("```"):
+            text = text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+        descriptions = json.loads(text)
+        return {url: desc for url, desc in descriptions.items() if isinstance(desc, str)}
+    except Exception as e:
+        print(f"Gemini batch description failed: {e}")
+        return {}
+
   def generate_llmtxt(self):
       with SB(uc=True, headless=True) as sb:
           try:
@@ -106,12 +141,9 @@ class Scraper():
             # Blockquote summary
             yield (f" {self.url_hash[self.base_url]["description"]}\n\n")
 
-            # Optional detailed info (can be customised)
-            yield ("This file lists all discovered pages with their titles and descriptions.\n\n")
-
             # File list section (H2)
             yield ("\n")
-            print("starting to find hte links")
+            print("starting to find the links")
             page_source = sb.get_page_source()
             current_url = sb.get_current_url()
             try:
@@ -128,16 +160,24 @@ class Scraper():
                   encoding='utf-8'
                 )
                 
-                print("links that scrapyp got!\n")
+                print("links that scrapy got!\n")
                 links = self.link_extractor.extract_links(response)
                 seen_urls = {self.normalize_url(self.base_url)}
 
+                deduplicated_links = []
                 for link in links[:20]:
                   normalized = self.normalize_url(link.url)
                   if normalized in seen_urls:
                       continue
                   seen_urls.add(normalized)
+                  deduplicated_links.append((link, normalized))
 
+                ai_descriptions = {}
+                if self.ai_assisted and deduplicated_links:
+                    url_list = [normalized for _, normalized in deduplicated_links]
+                    ai_descriptions = self.generate_ai_descriptions(url_list)
+
+                for link, normalized in deduplicated_links:
                   parsed = urlparse(normalized)
                   print(parsed)
 
@@ -150,10 +190,12 @@ class Scraper():
                   else:
                       section_name = "Optional"
 
+                  description = ai_descriptions.get(normalized, parsed.path if is_internal else "External Resource")
+
                   self.sections[section_name].append({
                       "title": link.text.strip() or "Link",
                       "url": normalized,
-                      "details": parsed.path if is_internal else "External Resource"
+                      "details": description
                   })
 
                 for section, pages in self.sections.items():
@@ -179,21 +221,10 @@ class Scraper():
           except Exception as e:
               print(f"Failed to scrape {self.base_url}: {e}")
 
-
-
-def main():
-    headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-    }
-    url = "https://www.tryprofound.com/"
-    s = Scraper(url, 100)
-    s.scrape_through_browser()
-
-
-
-def generate_llmtxt(url):
-  print("this is the url we are getting!")
-  s = Scraper(url,100) 
+def generate_llmtxt(url, ai_assisted=False):
+  print("this is the url we are getting: ", url)
+  print("ai assisted: ", ai_assisted)
+  s = Scraper(url, 100, ai_assisted=ai_assisted) 
   return s.generate_llmtxt()
 
 
