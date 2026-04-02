@@ -1,22 +1,18 @@
 import json
+import logging
 import os
 import time
 from urllib.parse import urljoin, urlparse
-import trafilatura
 from trafilatura import fetch_url, extract
-from trafilatura.sitemaps import sitemap_search
-from trafilatura.spider import focused_crawler
-import trafilatura
-from urllib.parse import urljoin, urlparse
 from lxml import html
 from seleniumbase import SB
-import time
-from scrapy.http import HtmlResponse
 from scrapy.linkextractors import LinkExtractor
 from scrapy.http import TextResponse
 from collections import defaultdict
 import google.generativeai as genai
 from dotenv import load_dotenv, find_dotenv
+
+logger = logging.getLogger(__name__)
 
 
 load_dotenv(find_dotenv())
@@ -73,15 +69,15 @@ class Scraper():
             else:
                 title = url
             self.url_hash[url]["title"] = title
-            self.url_hash[url]["description"] = description
+            self.url_hash[url]["description"] = ""
       except Exception as e:
-          print("Ran into error in get_site_name_and_sumamry function: ", e)
+          logger.error("Error in get_site_name_and_summary: %s", e)
 
   def generate_ai_descriptions(self, url_list: list[str]) -> dict[str, str]:
     """Batch all URLs into a single Gemini call for token-efficient description generation."""
     api_key = os.environ.get("GEMINI_API_KEY", "")
     if not api_key or not url_list:
-      print("No API key or URL list provided")
+      logger.warning("No API key or URL list provided")
       return {}
 
     genai.configure(api_key=api_key)
@@ -104,7 +100,7 @@ class Scraper():
         descriptions = json.loads(text)
         return {url: desc for url, desc in descriptions.items() if isinstance(desc, str)}
     except Exception as e:
-        print(f"Gemini batch description failed: {e}")
+        logger.error("Gemini batch description failed: %s", e)
         return {}
 
   def generate_llmtxt(self):
@@ -120,6 +116,7 @@ class Scraper():
             else:
                 self.url_hash[self.base_url]["title"] = title
             yield (f"> {self.url_hash[self.base_url]["title"]}\n")
+            description = ""
             if sb.is_element_present('meta[name="description"]'):
                 description = sb.get_attribute('meta[name="description"]', 'content').strip()
 
@@ -143,7 +140,7 @@ class Scraper():
 
             # File list section (H2)
             yield ("\n")
-            print("starting to find the links")
+            logger.info("Starting link extraction")
             page_source = sb.get_page_source()
             current_url = sb.get_current_url()
             try:
@@ -160,7 +157,7 @@ class Scraper():
                   encoding='utf-8'
                 )
                 
-                print("links that scrapy got!\n")
+                logger.info("Extracted links via scrapy")
                 links = self.link_extractor.extract_links(response)
                 seen_urls = {self.normalize_url(self.base_url)}
 
@@ -179,10 +176,9 @@ class Scraper():
 
                 for link, normalized in deduplicated_links:
                   parsed = urlparse(normalized)
-                  print(parsed)
+                  logger.debug("Processing link: %s", parsed.geturl())
 
                   is_internal = (parsed.netloc == base_domain or not parsed.netloc)
-                  print(parsed.netloc, base_domain)
                   
                   if is_internal:
                       parts = [p for p in parsed.path.split('/') if p]
@@ -213,17 +209,17 @@ class Scraper():
                   yield f"- [{page['title']}]({page['url']})\n"
                 yield "\n"
             except Exception as e:
-                print(f"Could not find exact text container, grabbing body text: {e}")
-
+                logger.error("Could not extract links: %s", e)
+                yield f"\n\n> Could not extract links from this page.\n"
 
             time.sleep(3)
-            print("finished!")
+            logger.info("Finished scraping %s", self.base_url)
           except Exception as e:
-              print(f"Failed to scrape {self.base_url}: {e}")
+              logger.error("Failed to scrape %s: %s", self.base_url, e)
+              yield f"\n\n> Error: Failed to scrape {self.base_url}. Please check the URL and try again.\n"
 
 def generate_llmtxt(url, ai_assisted=False):
-  print("this is the url we are getting: ", url)
-  print("ai assisted: ", ai_assisted)
+  logger.info("Generating llm.txt for %s (ai_assisted=%s)", url, ai_assisted)
   s = Scraper(url, 100, ai_assisted=ai_assisted) 
   return s.generate_llmtxt()
 
