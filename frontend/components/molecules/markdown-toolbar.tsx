@@ -1,9 +1,4 @@
-import { useEffect, useState } from "react";
-import MarkdownPreview from '@uiw/react-markdown-preview';
-
-// ==========================================
-// 1. The New Toolbar Component
-// ==========================================
+import { useState } from "react";
 export default function MarkdownToolbar({ activeMode, onModeChange, content}: { activeMode: 'preview' | 'edit', onModeChange: (mode: 'preview' | 'edit') => void, content: string}) {
   const [copied, setCopied] = useState(false);
 

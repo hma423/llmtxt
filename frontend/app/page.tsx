@@ -1,4 +1,3 @@
-import { Main } from "next/document";
 import Description from "@/components/atoms/description";
 import Heading from "@/components/atoms/heading";
 import LlmMainBody from "@/components/organisms/llmtxt-body";
