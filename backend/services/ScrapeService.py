@@ -1,5 +1,4 @@
 import json
-import sys
 import time
 from urllib.parse import urljoin, urlparse
 import trafilatura
@@ -11,26 +10,28 @@ from urllib.parse import urljoin, urlparse
 from lxml import html
 from seleniumbase import SB
 import time
-import requests
-import io 
-
 from scrapy.http import HtmlResponse
-
-import scrapy 
 from scrapy.linkextractors import LinkExtractor
 from scrapy.http import TextResponse
 from collections import defaultdict
-class Scraper():
 
+class Scraper():
   def __init__(self, url, max_urls):
     self.base_url = str(url)
     print(self.base_url)
     self.domain = ""
 
     self.clean_url()
+    self.base_url = self.normalize_url(self.base_url)
     self.link_extractor = LinkExtractor()
     self.url_hash = defaultdict(lambda : defaultdict(str))
     self.sections = defaultdict(list)
+
+  def normalize_url(self, url: str) -> str:
+    parsed = urlparse(url)
+    path = parsed.path.rstrip('/')
+    normalized = parsed._replace(path=path, fragment='')
+    return normalized.geturl()
 
   #clean the url, ensure correct formatting
   def clean_url(self):
@@ -71,7 +72,7 @@ class Scraper():
       except Exception as e:
           print("Ran into error in get_site_name_and_sumamry function: ", e)
 
-  def generate_llmtxt(self, output_filename="llm.txt"):
+  def generate_llmtxt(self):
       with SB(uc=True, headless=True) as sb:
           try:
             yield (f"# {self.base_url}\n\n")
@@ -103,7 +104,8 @@ class Scraper():
                     self.url_hash[self.base_url]["description"] = "No description"
 
             # Blockquote summary
-            yield (f"> {self.url_hash[self.base_url]["title"]}  {self.url_hash[self.base_url]["summary"]}   {self.url_hash[self.base_url]["description"]}\n\n")
+            yield (f" {self.url_hash[self.base_url]["description"]}\n\n")
+
             # Optional detailed info (can be customised)
             yield ("This file lists all discovered pages with their titles and descriptions.\n\n")
 
@@ -119,6 +121,7 @@ class Scraper():
                 raw_links = [link.get_attribute("href") for link in elements if link.get_attribute("href")]
                 body_text = sb.get_attribute('meta[name="description"]', "content")
                 base_domain = urlparse(self.base_url).netloc
+                
                 response = TextResponse(
                   url=current_url, 
                   body=page_source, 
@@ -127,25 +130,32 @@ class Scraper():
                 
                 print("links that scrapyp got!\n")
                 links = self.link_extractor.extract_links(response)
-                for link in links:
-                  # self.get_site_name_and_summary(url.url)
-                  parsed = urlparse(link.url)
-                  # Determine if it's an internal or external link
+                seen_urls = {self.normalize_url(self.base_url)}
+
+                for link in links[:20]:
+                  normalized = self.normalize_url(link.url)
+                  if normalized in seen_urls:
+                      continue
+                  seen_urls.add(normalized)
+
+                  parsed = urlparse(normalized)
+                  print(parsed)
+
                   is_internal = (parsed.netloc == base_domain or not parsed.netloc)
-                  clean_path = parsed.path.lower().rstrip('/')
+                  print(parsed.netloc, base_domain)
+                  
                   if is_internal:
-                      # Group by the first folder in the path
                       parts = [p for p in parsed.path.split('/') if p]
                       section_name = parts[0].capitalize() if parts else "Main"
                   else:
-                      # Everything else goes to the "Optional" section
                       section_name = "Optional"
 
                   self.sections[section_name].append({
                       "title": link.text.strip() or "Link",
-                      "url": link.url,
+                      "url": normalized,
                       "details": parsed.path if is_internal else "External Resource"
                   })
+
                 for section, pages in self.sections.items():
                         if section == "Optional":
                             continue
@@ -153,21 +163,15 @@ class Scraper():
                         for page in pages:
                             yield f"- [{page['title']}]({page['url']}): {page['details']}\n"
                         yield "\n"
+
                 if self.sections["Optional"]:
                   yield f"## Optional\n\n"
+
                 for page in self.sections["Optional"]:
                   yield f"- [{page['title']}]({page['url']})\n"
                 yield "\n"
-                    
-
-                # Fallback to the main content div if the meta tag is too brief
-                # if len(body_text) < 50: 
-                #     # 'x-layout-main' or similar data attributes are common in their new UI
-                #     body_text = sb.get_text('div[data-track-load="description_content"]')
-                    
             except Exception as e:
                 print(f"Could not find exact text container, grabbing body text: {e}")
-                body_text = sb.get_text('body')
 
 
             time.sleep(3)
