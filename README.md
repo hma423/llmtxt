@@ -84,12 +84,50 @@ npm run dev
 
 The frontend will be available at `http://localhost:3000`.
 
-### Production Build
 
-```bash
-npm run build
-npm run start
-```
+## Deployment
+
+### Backend — Railway
+
+The backend is designed for [Railway](https://railway.app/), which auto-detects the Dockerfile.
+
+1. Create a new project on Railway and connect your GitHub repo.
+2. Set the **root directory** to `backend`.
+3. Railway will detect the `Dockerfile` and build automatically.
+4. Add the following **environment variables** in the Railway dashboard under your service's **Variables** tab:
+
+   | Variable | Value |
+   |---|---|
+   | `PORT` | Set automatically by Railway — do not override |
+   | `GEMINI_API_KEY` | Your Gemini API key (optional, only for AI-assisted mode) |
+
+5. Deploy. Railway assigns a public URL (e.g. `https://your-backend.up.railway.app`). Copy this URL — you'll need it for the frontend.
+
+> **Note on resources:** The backend runs headless Chrome inside Docker, which is memory-intensive. Railway's free tier (512MB) may be tight — if you see scrapes hanging or failing silently, upgrade to a plan with at least 1GB RAM.
+
+### Frontend — Vercel
+
+The frontend is a standard Next.js app that deploys to [Vercel](https://vercel.com/) with zero config.
+
+1. Create a new project on Vercel and import your GitHub repo.
+2. Set the **root directory** to `frontend`.
+3. Set the **framework preset** to Next.js (Vercel usually auto-detects this).
+4. Add the following **environment variable** in the Vercel dashboard under **Settings → Environment Variables**:
+
+   | Variable | Value |
+   |---|---|
+   | `NEXT_PUBLIC_BACKEND_ENDPOINT` | Your Railway backend URL (e.g. `https://your-backend.up.railway.app`) |
+
+5. Deploy. Vercel will run `npm install` and `npm run build` automatically.
+
+> **CORS:** If your Vercel deployment URL differs from what's listed in `server.py`'s `origins` list, add it there. Otherwise the browser will block requests to the backend.
+
+### Verifying the Deployment
+
+1. Open your Vercel frontend URL.
+2. Paste any website URL and click submit.
+3. You should see markdown content streaming in within a few seconds.
+4. If nothing appears, check Railway logs for errors (Dashboard → your service → **Logs**).
 
 ## API Reference
 
