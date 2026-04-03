@@ -1,8 +1,12 @@
+
+
 # llmtxt
 
 A web tool that generates structured `llm.txt` files for any website. Paste a URL, and the app crawls the site, extracts page titles, descriptions, and links, then outputs a clean markdown document formatted for LLM consumption — streamed to your browser in real time.
 
-Optionally enable **AI-assisted mode** to generate concise summaries for each discovered page using the Gemini API.
+## Deliverables
+[demo video](https://drive.google.com/file/d/1lYnt24hLE_IwefYfQDykdhQ0M48JCOkZ/view?usp=sharing)
+[deployed site](https://llmtxt-iota.vercel.app/)
 
 ## Architecture
 
