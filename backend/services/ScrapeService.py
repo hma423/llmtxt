@@ -39,39 +39,35 @@ class Scraper():
     if not self.base_url.startswith(('http://', 'https://')):
         self.base_url = 'https://' + self.base_url
 
-  #get the site name and summary
-  def get_site_name_and_summary(self, url):
-      try: 
+  def fetch_description(self, url: str) -> str:
+    try:
         downloaded = fetch_url(url)
         if not downloaded:
-            self.url_hash[url]["title"] = "Unknown Site"
-            self.url_hash[url]["summary"] = "No summary available."
-            return 
-        # Extract with metadata
+          return ""
+        tree = html.fromstring(downloaded[:15000])
+
+        meta_desc = tree.xpath('//meta[@name="description"]/@content')
+        if meta_desc and meta_desc[0].strip():
+          return meta_desc[0].strip()[:200]
+
+        og_desc = tree.xpath('//meta[@property="og:description"]/@content')
+        if og_desc and og_desc[0].strip():
+          return og_desc[0].strip()[:200]
+
         result = extract(downloaded, with_metadata=True, output_format='json')
         if result:
-            data = json.loads(result)
-            title = data.get('title', '')
-            description = data.get('description', '')
-            # If description is missing, use a snippet of the main text
-            if not description and data.get('text'):
-                text = data['text']
-                description = text[:300] + ("..." if len(text) > 300 else "")
-            self.url_hash[url]["title"] = title
-            self.url_hash[url]["description"] = description
-        else:
-            # Fallback: extract raw text and take first line as title
-            text = extract(downloaded, include_comments=False, include_tables=False,
-                          output_format='txt')
-            if text:
-                lines = text.splitlines()
-                title = lines[0].strip() if lines else url
-            else:
-                title = url
-            self.url_hash[url]["title"] = title
-            self.url_hash[url]["description"] = ""
-      except Exception as e:
-          logger.error("Error in get_site_name_and_summary: %s", e)
+          data = json.loads(result)
+          desc = data.get('description', '')
+          if desc:
+              return desc[:200]
+          text = data.get('text', '')
+          if text:
+              return text[:200] + ("..." if len(text) > 200 else "")
+
+        return ""
+    except Exception as e:
+      logger.debug("fetch_description failed for %s: %s", url, e)
+      return ""
 
   def generate_ai_descriptions(self, url_list: list[str]) -> dict[str, str]:
     """Batch all URLs into a single Gemini call for token-efficient description generation."""
@@ -167,7 +163,7 @@ class Scraper():
               for link in links[:20]:
                 normalized = self.normalize_url(link.url)
                 if normalized in seen_urls:
-                    continue
+                  continue
                 seen_urls.add(normalized)
                 deduplicated_links.append((link, normalized))
 
@@ -183,26 +179,30 @@ class Scraper():
                 is_internal = (parsed.netloc == base_domain or not parsed.netloc)
                 
                 if is_internal:
-                    parts = [p for p in parsed.path.split('/') if p]
-                    section_name = parts[0].capitalize() if parts else "Main"
+                  parts = [p for p in parsed.path.split('/') if p]
+                  section_name = parts[0].capitalize() if parts else "Main"
                 else:
-                    section_name = "Optional"
+                  section_name = "Optional"
 
-                description = ai_descriptions.get(normalized, parsed.path if is_internal else "External Resource")
+                fallback = parsed.path if is_internal else "External Resource"
+                if self.ai_assisted:
+                    description = ai_descriptions.get(normalized, "") or self.fetch_description(normalized) or fallback
+                else:
+                    description = self.fetch_description(normalized) or fallback
 
                 self.sections[section_name].append({
-                    "title": link.text.strip() or "Link",
-                    "url": normalized,
-                    "details": description
+                  "title": link.text.strip() or "Link",
+                  "url": normalized,
+                  "details": description
                 })
 
               for section, pages in self.sections.items():
-                      if section == "Optional":
-                          continue
-                      yield f"## {section}\n\n"
-                      for page in pages:
-                          yield f"- [{page['title']}]({page['url']}): {page['details']}\n"
-                      yield "\n"
+                if section == "Optional":
+                    continue
+                yield f"## {section}\n\n"
+                for page in pages:
+                    yield f"- [{page['title']}]({page['url']}): {page['details']}\n"
+                yield "\n"
 
               if self.sections["Optional"]:
                 yield f"## Optional\n\n"
