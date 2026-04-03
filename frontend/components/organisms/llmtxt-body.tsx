@@ -44,7 +44,7 @@ export default function LlmMainBody(){
       <div className="flex flex-col justify-between border border-gray-300 rounded-xl p-4 w-full max-w-2xl shadow-sm">
         <UrlInput url={url} isLoading ={isLoading} onUrlChange={setUrl} onSubmit={onClick} ></UrlInput>
         <section className="flex items-center justify-end gap-4 mt-4">
-          <Toggle checked={isFullText} onChange={setIsFullText} label="ai asissted"/>
+          <Toggle checked={isFullText} onChange={setIsFullText} label="ai assisted"/>
 
           <SubmitButton isLoading={isLoading} disabled={url.trim() === ""} onClick={() => onClick(url)} />
         </section>
